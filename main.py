@@ -101,18 +101,18 @@ def main(_):
         if dataset is not None:
             dataset.p_aug = FLAGS.p_aug
             dataset.frame_stack = FLAGS.frame_stack
-            if config['agent_name'] in ['rebrac', 'tdf', 'tdft', 'uhm']:
+            if config['agent_name'] in ['rebrac', 'uhm', 'ghm']:
                 dataset.return_next_actions = True
-            if config['agent_name'] == 'rebrac_1':
+            if config['agent_name'] == 'dtd':
                 dataset.lookahead = math.ceil(math.log(config['winsor']) / math.log(config['tdlambda_final'] + 1e-8))
-            if config['agent_name'] == "uhm_1":
+            if config['agent_name'] == "mbtd":
                 config['rollout_length'] = math.ceil(math.log(config['winsor']) / math.log(config['tdlambda_final'] + 1e-8))
 
     # Create agent.
     example_batch = train_dataset.sample(1)
 
     agent_class = agents[config['agent_name']]
-    if config['agent_name'] in ['tdft', 'uhm', 'uhm_1']:
+    if config['agent_name'] in ['uhm', 'mbtd', 'ghm']:
         agent = agent_class.create(
             FLAGS.seed,
             example_batch['observations'],
@@ -147,9 +147,9 @@ def main(_):
             # Offline RL.
             batch = train_dataset.sample(config['batch_size'])
 
-            if config['agent_name'] in ['uhm', 'uhm_1', 'rebrac_1', 'tdft']:
+            if config['agent_name'] in ['uhm', 'dtd', 'mbtd', 'ghm']:
                 agent, update_info = agent.update(batch, full_update=(i % config['actor_freq'] == 0), progress=i / FLAGS.offline_steps)
-            elif config['agent_name'] in ['rebrac', 'tdf']:
+            elif config['agent_name'] in ['rebrac']:
                 agent, update_info = agent.update(batch, full_update=(i % config['actor_freq'] == 0))
             else:
                 agent, update_info = agent.update(batch)
@@ -199,7 +199,7 @@ def main(_):
             else:
                 batch = replay_buffer.sample(config['batch_size'])
 
-            if config['agent_name'] in ['rebrac', 'tdf', 'tdft', 'uhm', 'uhm_1', 'rebrac_1']:
+            if config['agent_name'] in ['rebrac', 'uhm', 'dtd', 'mbtd', 'ghm']:
                 agent, update_info = agent.update(batch, full_update=(i % config['actor_freq'] == 0))
             else:
                 agent, update_info = agent.update(batch)

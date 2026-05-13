@@ -13,8 +13,8 @@ from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import Actor, Value
 
 
-class ReBRAC1Agent(flax.struct.PyTreeNode):
-    """Revisited behavior-regularized actor-critic (ReBRAC) agent. with td(n) update
+class DTDAgent(flax.struct.PyTreeNode):
+    """Revisited behavior-regularized actor-critic (ReBRAC) agent, with td(n) update.
     """
 
     rng: Any
@@ -263,7 +263,7 @@ class ReBRAC1Agent(flax.struct.PyTreeNode):
 def get_config():
     config = ml_collections.ConfigDict(
         dict(
-            agent_name='rebrac_1',  # Agent name.
+            agent_name='dtd',  # Agent name.
             lr=3e-4,  # Learning rate.
             batch_size=256,  # Batch size.
             actor_hidden_dims=(512, 512, 512, 512),  # Actor network hidden dimensions.

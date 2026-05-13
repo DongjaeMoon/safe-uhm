@@ -14,7 +14,7 @@ from utils.networks import Actor, Value, VectorField
 
 
 class UHMAgent(flax.struct.PyTreeNode):
-    """TDF agent based on ReBRAC.
+    """UHM agent based on ReBRAC.
     """
 
     rng: Any

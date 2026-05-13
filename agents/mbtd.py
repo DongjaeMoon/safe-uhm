@@ -13,8 +13,8 @@ from utils.flax_utils import ModuleDict, TrainState, nonpytree_field
 from utils.networks import Actor, Value, VectorField
 
 
-class TDFTAgent(flax.struct.PyTreeNode):
-    """TDF agent based on ReBRAC.
+class MBTDAgent(flax.struct.PyTreeNode):
+    """MBTD($\lambda$) agent based on ReBRAC.
     """
 
     rng: Any
@@ -54,10 +54,11 @@ class TDFTAgent(flax.struct.PyTreeNode):
         next_observations = batch['next_observations']
         rewards = batch['rewards']
 
-        h_init = 1 / (1 - self.config['tdlambda_init'] * self.config['discount'])
-        h_final = 1 / (1 - self.config['tdlambda_final'] * self.config['discount'])
+        h_init = 1 / (1 - self.config['tdlambda_init'])
+        h_final = 1 / (1 - self.config['tdlambda_final'])
         h = h_init + progress * (h_final - h_init)
-        discount_model = 1 - 1 / h
+        winsor_limit = jnp.ceil(jnp.log(self.config['winsor']) / jnp.log(1 - 1 / h + 1e-8)).astype(jnp.int32)
+        tdlambda = (1 - 1 / h)
         discount_mve = self.config['discount']
 
         if self.config['encoder'] is not None:
@@ -68,82 +69,73 @@ class TDFTAgent(flax.struct.PyTreeNode):
             target_observations = observations
 
         # TD^2 flow matching for occupancy models
-        rng, time_rng, current_noise_rng, future_noise_rng, action_rng, bm_rng = jax.random.split(rng, 6)
+        rng, time_rng, future_noise_rng, action_rng, mdp_time_rng, scan_rng = jax.random.split(rng, 6)
         times = jax.random.uniform(time_rng, shape=(batch_size,), dtype=observations.dtype)
-        current_noises = jax.random.normal(current_noise_rng, shape=(batch_size, obs_size+1), dtype=observations.dtype)
-        current_target = (jnp.zeros_like(target_observations) - self.delta_observation_mean) / self.delta_observation_std
-        current_target = jnp.pad(current_target, ((0, 0), (0, 1)), mode='constant', constant_values=1) # mask padding
-        current_vf_pred = self.network.select('critic_vf')(
-            times[..., None] * current_target + (1 - times[..., None]) * current_noises,
-            times,
-            observations, actions, latents=None,
-            params=grad_params,
-        )
-        # stop gradient for the image encoder
-        current_flow_matching_loss = jnp.square(
-           (current_target - current_noises) - current_vf_pred).mean(axis=-1)
+        mdp_n = jax.random.geometric(mdp_time_rng, 1 - tdlambda, shape=(batch_size, 1)) # from 1
+        mdp_n = jnp.clip(mdp_n, 1, winsor_limit)
+
+        def step(carry, _):
+            future_observations, future_masks, remain_n, cumulative_rewards, discounts, rng = carry
+            rng, noise_rng, action_rng = jax.random.split(rng, 3)
+
+            # calculate reward first, since reward depends on current obs(not next obs) in OGBench
+            cumulative_rewards = cumulative_rewards + future_masks * (remain_n[:, 0] > 0) * discounts * self.network.select('reward')(future_observations)
+            discounts = jnp.where(future_masks * (remain_n[:, 0] > 0), discounts * discount_mve, discounts)
+
+            # then run the dynamic model
+            future_noises = jax.random.normal(noise_rng, shape=(batch_size, obs_size+1), dtype=observations.dtype)
+            future_actions = self.sample_actions(future_observations, seed=action_rng, use_target_network=True, encoded=True)
+            future_target = self.compute_fwd_delta_obs(
+                future_noises, 
+                future_observations,
+                future_actions,
+                mdp_times=None,
+                use_target_network=True,
+            )
+            future_observations = jnp.where(
+                remain_n > 0,
+                future_observations + future_masks[:, None] * (self.delta_observation_mean + self.delta_observation_std * future_target[:, :-1]),
+                future_observations,
+            )
+            future_masks = jnp.where(
+                remain_n[:, 0] > 0,
+                (jnp.abs(future_target[:, -1] + 1.0) > 0.05) * future_masks,
+                future_masks,
+            )
+            return (future_observations, future_masks, remain_n -1, cumulative_rewards, discounts, rng), None
+        
+        (flow_goals, flow_masks, _, reward_to_go, flow_discounts, _), __ = jax.lax.scan(
+            step, (next_observations, batch['masks'], mdp_n -1, rewards, jnp.ones((batch_size,)) * discount_mve, scan_rng), None, length=self.config['rollout_length'])
 
         future_noises = jax.random.normal(future_noise_rng, shape=(batch_size, obs_size+1), dtype=observations.dtype)
-        next_actions_pi = self.sample_actions(next_observations, seed=action_rng, use_target_network=True, encoded=True)
-        bm_mask = jax.random.bernoulli(bm_rng, p=self.config['bm_ratio'], shape=(batch_size, 1))
-        next_actions = jnp.where(bm_mask, batch['next_actions'], next_actions_pi)
-        future_target = self.compute_fwd_delta_obs(
-            future_noises, next_observations, next_actions, latents=None, use_target_network=True,
-        )
+        future_target = jnp.zeros_like(future_noises)
         future_target = future_target.at[:, :-1].set(
-            future_target[:, :-1] * batch['masks'][:, None] + (next_observations - target_observations - self.delta_observation_mean) / self.delta_observation_std
+            (next_observations - target_observations - self.delta_observation_mean) / self.delta_observation_std
         )
-        masks = (jnp.abs(future_target[:, -1] + 1.0) > 0.05) * batch['masks']
-        future_target = future_target.at[:, -1].set(jnp.where(masks==0.0, -1.0, masks)) 
+        future_target = future_target.at[:, -1].set(jnp.where(batch['masks']==0.0, -1.0, batch['masks'])) 
         future_vf_pred = self.network.select('critic_vf')(
             times[..., None] * future_target + (1 - times[..., None]) * future_noises,
             times,
-            observations, actions, latents=None,
+            observations, actions, mdp_times=None,
             params=grad_params,
         )
         future_flow_matching_loss = jnp.square((future_target - future_noises) - future_vf_pred).mean(axis=-1)
 
-        flow_matching_loss = ((1 - discount_model) * current_flow_matching_loss
-                              + discount_model * future_flow_matching_loss).mean()
+        flow_matching_loss = future_flow_matching_loss.mean()
         flow_goals = target_observations + (self.delta_observation_mean + self.delta_observation_std * future_target[:, :-1])
         if self.config['clip_flow_goals']:
             flow_goals = jnp.clip(flow_goals, self.observation_min, self.observation_max)
-
 
         flow_matching_info = {
             'flow_matching_loss': flow_matching_loss,
             'flow_future_obs_max': flow_goals.max(),
             'flow_future_obs_min': flow_goals.min(),
-            'flow_future_obs_max': flow_goals.max(),
-            'flow_future_obs_min': flow_goals.min(),
-            'current_flow_matching_loss': current_flow_matching_loss.mean(),
             'future_flow_matching_loss': future_flow_matching_loss.mean(),
-            'discount_model': discount_model,
         }
 
         ### q learning
-        future_rewards = self.network.select('reward')(flow_goals)
         flow_actions = self.sample_actions(flow_goals, seed=action_rng, use_target_network=True, encoded=True)
-        future_qs = self.network.select('target_critic')(flow_goals, flow_actions)
-        future_qs = jnp.clip(
-            future_qs, 
-            self.reward_min/(1-self.config['discount']),
-            self.reward_max/(1-self.config['discount'])
-        )
-        if self.config['agg'] == 'none':
-            future_q = future_qs
-        elif self.config['agg'] == 'min':
-            future_q = future_qs.min(axis=0)
-        elif self.config['agg'] == 'mean':
-            future_q = future_qs.mean(axis=0)
-        else:
-            raise NotImplementedError
-        target_q = rewards + masks * (
-            (1 / (1 - discount_model))
-            * discount_model * future_rewards
-            + ((discount_mve - discount_model) / (1 - discount_model))
-            * future_q
-        )
+        target_q = reward_to_go + flow_masks * flow_discounts * self.network.select('target_critic')(flow_goals, flow_actions)
         qs = self.network.select('critic')(observations, actions, params=grad_params)
         critic_loss = jnp.square(target_q - qs).mean()
 
@@ -155,8 +147,8 @@ class TDFTAgent(flax.struct.PyTreeNode):
             'q_mean': q.mean(),
             'q_max': q.max(),
             'q_min': q.min(),
-            'future_reward_mean': future_rewards.mean(),
-            'future_v_mean': future_qs.mean(),
+            'lambda': tdlambda,
+            'winsor_limit': winsor_limit,
         }
 
         return flow_matching_loss + critic_loss, critic_info, flow_matching_info
@@ -198,7 +190,7 @@ class TDFTAgent(flax.struct.PyTreeNode):
             'mse': mse.mean(),
         }
 
-    def compute_fwd_delta_obs(self, noises, observations, actions, latents,
+    def compute_fwd_delta_obs(self, noises, observations, actions, mdp_times,
                                init_times=None, end_times=None,
                                use_target_network=False):
         if use_target_network:
@@ -222,16 +214,17 @@ class TDFTAgent(flax.struct.PyTreeNode):
 
             times = i * step_size + init_times
             vf = self.network.select(module_name)(
-                noisy_goals, times, observations, actions, latents)
+                noisy_goals, times, observations, actions, mdp_times=mdp_times)
             if self.config['solver'] == 'euler':
                 new_noisy_goals = noisy_goals + vf * jnp.expand_dims(step_size, axis=-1)
             elif self.config['solver'] == 'midpoint':
                 mid_goals = noisy_goals + 0.5 * vf * jnp.expand_dims(step_size, axis=-1)
                 vf_mid = self.network.select(module_name)(
-                    mid_goals, times + 0.5 * step_size, observations, actions, latents)
+                    mid_goals, times + 0.5 * step_size, observations, actions, mdp_times=mdp_times)
                 new_noisy_goals = noisy_goals + vf_mid * jnp.expand_dims(step_size, axis=-1)
             else:
                 raise NotImplementedError
+            # TODO: clip goals
 
             return (new_noisy_goals,), None
 
@@ -304,7 +297,7 @@ class TDFTAgent(flax.struct.PyTreeNode):
             self.target_update(new_network, 'actor')
 
         return self.replace(network=new_network, rng=new_rng), info
-    
+
     @partial(jax.jit, static_argnames=('use_target_network','encoded'))
     def sample_actions(
         self,
@@ -354,7 +347,7 @@ class TDFTAgent(flax.struct.PyTreeNode):
 
         ex_orig_observations = ex_observations
         ex_times = ex_actions[..., 0]
-        ex_latents = None
+        ex_mdp_times = None
         obs_dim = ex_observations.shape[-1]
         action_dim = ex_actions.shape[-1]
         action_dtype = ex_actions.dtype
@@ -409,10 +402,10 @@ class TDFTAgent(flax.struct.PyTreeNode):
             target_critic=(copy.deepcopy(critic_def), (ex_observations, ex_actions)),
             critic_vf=(critic_vf_def, (
                 jnp.pad(ex_observations, ((0, 0), (0, 1)), mode='constant', constant_values=1), 
-                ex_times, ex_observations, ex_actions, ex_latents)),
+                ex_times, ex_observations, ex_actions, ex_mdp_times)),
             target_critic_vf=(copy.deepcopy(critic_vf_def), (
                 jnp.pad(ex_observations, ((0, 0), (0, 1)), mode='constant', constant_values=1), 
-                ex_times, ex_observations, ex_actions, ex_latents)),
+                ex_times, ex_observations, ex_actions, ex_mdp_times)),
             actor=(actor_def, (ex_observations,)),
             target_actor=(copy.deepcopy(actor_def), (ex_observations,)),
             reward=(reward_def, (ex_observations,)),
@@ -468,7 +461,7 @@ class TDFTAgent(flax.struct.PyTreeNode):
 def get_config():
     config = ml_collections.ConfigDict(
         dict(
-            agent_name='tdft',  # Agent name.
+            agent_name='mbtd',  # Agent name.
             lr=3e-4,  # Learning rate.
             batch_size=256,  # Batch size.
             actor_hidden_dims=(512, 512, 512, 512),  # Actor network hidden dimensions.
@@ -477,13 +470,14 @@ def get_config():
             value_layer_norm=True,  # Whether to use layer normalization for the critic.
             actor_layer_norm=False,  # Whether to use layer normalization for the actor.
             reward_layer_norm=True,  # Whether to use layer normalization for the reward.
-            discount=0.99,  # Discount factor for value.
+            discount=0.999,  # Discount factor for value.
             tau=0.005,  # Target network update rate.
             clip_flow_goals=True,  # Whether to clip the flow goals.
             num_flow_steps=5,  # Number of flow integration steps.
             solver='midpoint',  # ODE solver for flow integration ('euler' or 'midpoint').
             model='coupled', # TD flow type ('coupled', 'square')
-            agg='min', # Aggregation method for ensembled critic ('none', 'min', 'mean')
+            agg='mean', # Aggregation method for ensembled critic ('none', 'min', 'mean')
+            winsor=0.2,  # censor (clip) extremely large mdp_n
             tdlambda_init=0.0,   # lambda for TD(lambda). Discount factor for model is tdlambda * discount.
             tdlambda_final=0.8,   # lambda for TD(lambda). Discount factor for model is tdlambda * discount.
             tanh_squash=True,  # Whether to squash actions with tanh.

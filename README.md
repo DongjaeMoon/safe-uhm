@@ -30,16 +30,19 @@ pip install -r requirements.txt
 ```
 
 ## Usage
-The main implementation of UHM is in agents/uhm.py, and our implementations of additional baselines (DTD($\lambda$), MBDTD($\lambda$), GHM) can also be found in the same directory:
+The main implementation of UHM is in agents/uhm.py, and our implementations of additional baselines (DTD($\lambda$), MBTD($\lambda$), GHM) can also be found in the same directory:
 ```
 # for UHM
 python main.py --agent=agents/uhm.py --env_name=antmaze-large-navigate-singletask-task1-v0
+
 # for DTD($\lambda$)
-python main.py --agent=agents/rebrac_1.py --env_name=antmaze-large-navigate-singletask-task1-v0
+python main.py --agent=agents/dtd.py --env_name=antmaze-large-navigate-singletask-task1-v0
+
 # for MBTD($\lambda$)
-python main.py --agent=agents/uhm_1.py --env_name=antmaze-large-navigate-singletask-task1-v0
-# for GHM($\lambda$)
-python main.py --agent=agents/tdft.py --env_name=antmaze-large-navigate-singletask-task1-v0
+python main.py --agent=agents/mbtd.py --env_name=antmaze-large-navigate-singletask-task1-v0
+
+# for GHM
+python main.py --agent=agents/ghm.py --env_name=antmaze-large-navigate-singletask-task1-v0
 ```
 
 ## Reproducing the main results

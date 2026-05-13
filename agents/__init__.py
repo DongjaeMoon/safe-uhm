@@ -3,10 +3,10 @@ from agents.ifql import IFQLAgent
 from agents.iql import IQLAgent
 from agents.rebrac import ReBRACAgent
 from agents.sac import SACAgent
-from agents.tdft import TDFTAgent
 from agents.uhm import UHMAgent
-from agents.uhm_1 import UHM1Agent
-from agents.rebrac_1 import ReBRAC1Agent
+from agents.dtd import DTDAgent
+from agents.mbtd import MBTDAgent
+from agents.ghm import GHMAgent
 
 agents = dict(
     fql=FQLAgent,
@@ -14,8 +14,8 @@ agents = dict(
     iql=IQLAgent,
     rebrac=ReBRACAgent,
     sac=SACAgent,
-    tdft=TDFTAgent,
     uhm=UHMAgent,
-    uhm_1=UHM1Agent,
-    rebrac_1=ReBRAC1Agent,
+    dtd=DTDAgent,
+    mbtd=MBTDAgent,
+    ghm=GHMAgent,
 )
