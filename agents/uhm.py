@@ -135,7 +135,7 @@ class UHMAgent(flax.struct.PyTreeNode):
             (discount_mve - discount_model) / (1 - discount_model),
             discount_mve
         )
-        target_q = rewards + (reward_coeff * future_rewards + q_coeff * future_q)
+        target_q = rewards + masks * (reward_coeff * future_rewards + q_coeff * future_q)
         qs = self.network.select('critic')(observations, actions, params=grad_params)
         critic_loss = jnp.square(target_q - qs).mean()
 
