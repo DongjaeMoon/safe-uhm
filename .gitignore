@@ -5,6 +5,7 @@ __pycache__/
 wandb/
 exp/
 checkpoints/
+outputs/
 *.pkl
 *.npz
 *.hdf5

@@ -1,4 +1,4 @@
-name: safe-uhm-review
+name: safe-uhm
 channels:
   - conda-forge
 dependencies:

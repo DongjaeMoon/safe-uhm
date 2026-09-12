@@ -3,6 +3,12 @@
 import argparse
 import json
 from pathlib import Path
+import sys
+
+# Allow the documented `python3 benchmarks/dsrl/evaluate.py ...` invocation.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import jax
 import numpy as np

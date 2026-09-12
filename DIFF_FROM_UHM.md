@@ -18,8 +18,8 @@ Baseline: `8d22b5876ebd4b554f8e30c60630b51f45559b4f` from
 - `benchmarks/dsrl/train.py`, `evaluate.py`: minimal offline training and
   official episodic evaluation entry points.
 - `tests/`: shape, parity, target, constraint, dual, and adapter checks.
-- `README.md`, `SAFE_UHM_MATH.md`, `MIGRATION_NOTES.md`: review and
-  reproduction documentation.
+- `README.md`, `RUNNING.md`, `SAFE_UHM_MATH.md`, `MIGRATION_NOTES.md`:
+  human review and reproduction documentation.
 
 ## New equations
 
@@ -36,6 +36,8 @@ is in `SAFE_UHM_MATH.md`.
 - Reward normalization, behavior-cloning term, target updates, and action
   distribution.
 - Existing UHM agent and its default scalar value shapes.
+- Root `main.py` is byte-identical to the baseline; DSRL integration is
+  isolated under `benchmarks/dsrl/`.
 
 ## Known limitations
 

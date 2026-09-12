@@ -49,6 +49,7 @@ class SafeUHMAgent(UHMAgent):
     unconstrained_lagrange: jnp.ndarray
     lagrange_opt_state: object
 
+    # Cost model
     def cost_model_loss(self, batch, grad_params):
         predictions = self.network.select('cost_model')(
             batch['observations'], batch['actions'], params=grad_params)
@@ -172,7 +173,8 @@ class SafeUHMAgent(UHMAgent):
             observations, actions, params=grad_params)
         critic_loss = jnp.square(target_q - qs).mean()
 
-        # Safety extension: same future state, action, mask, and coefficients.
+        # UHM-native cost critic target
+        # Same future state, action, mask, and coefficients as reward UHM.
         future_costs = self.network.select('cost_model')(
             flow_goals, flow_actions)
         future_cost_qs = self.network.select('target_cost_critic')(
@@ -206,6 +208,7 @@ class SafeUHMAgent(UHMAgent):
         return (flow_matching_loss + critic_loss + cost_critic_loss,
                 critic_info, flow_matching_info)
 
+    # Constrained actor
     def actor_loss(self, batch, grad_params, rng):
         """Original reward/BC objective plus the normalized safety constraint."""
         del rng
@@ -252,6 +255,7 @@ class SafeUHMAgent(UHMAgent):
             'mse': behavior_mse.mean(),
         }
 
+    # Lagrange multiplier update
     def lagrange_update(self, batch):
         """Update lambda from signed violations while holding the critic fixed."""
         observations = batch['observations']

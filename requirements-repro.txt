@@ -11,6 +11,7 @@ gymnasium==0.29.1
 h5py==3.16.0
 wandb==0.28.1
 ogbench==1.2.0
+pytest==8.3.5
 
 # Install the pinned DSRL checkout separately at commit
 # 71064f21976f59c8f7139d00f1294963a1558369.
