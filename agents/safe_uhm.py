@@ -23,11 +23,31 @@ def cost_uhm_target(immediate_costs, masks, model_coefficient,
         + q_coefficient[:, None] * future_cost_q)
 
 
+def lagrange_multipliers(unconstrained_parameters):
+    """Map unconstrained dual parameters to nonnegative multipliers."""
+    return jax.nn.softplus(unconstrained_parameters)
+
+
+def normalized_constraint(cost_q, thresholds):
+    """Dimensionless ReLU constraint used by the Safe-UHM actor."""
+    thresholds = jnp.asarray(thresholds)
+    return jax.nn.relu(cost_q - thresholds) / jnp.maximum(thresholds, 1e-8)
+
+
+def dual_loss(unconstrained_parameters, signed_normalized_violation):
+    """Negative dual objective; minimizing it performs multiplier ascent."""
+    multipliers = lagrange_multipliers(unconstrained_parameters)
+    violation = jax.lax.stop_gradient(signed_normalized_violation)
+    return -jnp.sum(multipliers * violation)
+
+
 class SafeUHMAgent(UHMAgent):
     """Original UHM plus an immediate-cost model and twin cost critic."""
 
     cost_min: jnp.ndarray
     cost_max: jnp.ndarray
+    unconstrained_lagrange: jnp.ndarray
+    lagrange_opt_state: object
 
     def cost_model_loss(self, batch, grad_params):
         predictions = self.network.select('cost_model')(
@@ -186,6 +206,75 @@ class SafeUHMAgent(UHMAgent):
         return (flow_matching_loss + critic_loss + cost_critic_loss,
                 critic_info, flow_matching_info)
 
+    def actor_loss(self, batch, grad_params, rng):
+        """Original reward/BC objective plus the normalized safety constraint."""
+        del rng
+        observations = batch['observations']
+        if self.config['encoder'] is not None:
+            observations = self.network.select('critic_vf_encoder')(
+                observations)
+        distribution = self.network.select('actor')(
+            observations, params=grad_params)
+        actions = distribution.mode()
+
+        reward_qs = self.network.select('critic')(
+            observations, actions=actions)
+        reward_q = reward_qs.min(axis=0)
+        reward_scale = jax.lax.stop_gradient(
+            1 / jnp.maximum(jnp.abs(reward_q).mean(), 1e-8))
+        reward_loss = -(reward_scale * reward_q).mean()
+        behavior_mse = jnp.square(actions - batch['actions']).sum(axis=-1)
+        bc_loss = (self.config['alpha_actor'] * behavior_mse).mean()
+
+        cost_qs = self.network.select('cost_critic')(
+            observations, actions=actions)
+        cost_q = cost_qs.max(axis=0)
+        constraint = normalized_constraint(
+            cost_q, self.config['cost_thresholds'])
+        multipliers = jax.lax.stop_gradient(
+            lagrange_multipliers(self.unconstrained_lagrange))
+        safety_loss = jnp.sum(
+            constraint * multipliers[None, :], axis=-1).mean()
+        total_loss = reward_loss + bc_loss + safety_loss
+
+        if self.config['tanh_squash']:
+            action_std = distribution._distribution.stddev()
+        else:
+            action_std = distribution.stddev()
+        return total_loss, {
+            'total_loss': total_loss,
+            'actor_loss': reward_loss,
+            'bc_loss': bc_loss,
+            'cost_constraint_term': safety_loss,
+            'predicted_cost': cost_q.mean(axis=0),
+            'lagrange_multiplier': multipliers,
+            'std': action_std.mean(),
+            'mse': behavior_mse.mean(),
+        }
+
+    def lagrange_update(self, batch):
+        """Update lambda from signed violations while holding the critic fixed."""
+        actions = self.network.select('actor')(
+            batch['observations']).mode()
+        cost_q = self.network.select('cost_critic')(
+            batch['observations'], actions).max(axis=0)
+        thresholds = jnp.asarray(self.config['cost_thresholds'])
+        signed_violation = jax.lax.stop_gradient(
+            ((cost_q - thresholds) / jnp.maximum(thresholds, 1e-8))
+            .mean(axis=0))
+        gradients = jax.grad(dual_loss)(
+            self.unconstrained_lagrange, signed_violation)
+        optimizer = optax.adam(self.config['lagrange_lr'])
+        updates, opt_state = optimizer.update(
+            gradients, self.lagrange_opt_state,
+            self.unconstrained_lagrange)
+        parameters = optax.apply_updates(
+            self.unconstrained_lagrange, updates)
+        return parameters, opt_state, {
+            'lagrange/signed_normalized_violation': signed_violation,
+            'lagrange/multiplier': lagrange_multipliers(parameters),
+        }
+
     @partial(jax.jit, static_argnames=('full_update',))
     def total_loss(self, batch, grad_params, full_update=True, progress=1.0,
                    rng=None):
@@ -227,7 +316,14 @@ class SafeUHMAgent(UHMAgent):
             for module_name in (
                     'critic', 'critic_vf', 'actor', 'cost_critic'):
                 self.target_update(new_network, module_name)
-        return self.replace(network=new_network, rng=new_rng), info
+        agent = self.replace(network=new_network, rng=new_rng)
+        if full_update:
+            parameters, opt_state, dual_info = agent.lagrange_update(batch)
+            agent = agent.replace(
+                unconstrained_lagrange=parameters,
+                lagrange_opt_state=opt_state)
+            info.update(dual_info)
+        return agent, info
 
     @classmethod
     def create(cls, seed, ex_observations, ex_actions, config, dataset):
@@ -330,6 +426,14 @@ class SafeUHMAgent(UHMAgent):
             delta_mean = deltas.mean(axis=0)
             delta_std = deltas.std(axis=0)
 
+        initial_multiplier = jnp.asarray(
+            config['initial_lagrange_multiplier'], dtype=jnp.float32)
+        initial_parameter = jnp.log(jnp.expm1(initial_multiplier))
+        unconstrained_lagrange = jnp.full(
+            (cost_dim,), initial_parameter, dtype=jnp.float32)
+        lagrange_opt_state = optax.adam(
+            config['lagrange_lr']).init(unconstrained_lagrange)
+
         return cls(
             rng=rng, network=network,
             config=flax.core.FrozenDict(**config),
@@ -340,7 +444,9 @@ class SafeUHMAgent(UHMAgent):
             reward_min=dataset['rewards'].min(axis=0),
             reward_max=dataset['rewards'].max(axis=0),
             cost_min=dataset['costs'].min(axis=0),
-            cost_max=dataset['costs'].max(axis=0))
+            cost_max=dataset['costs'].max(axis=0),
+            unconstrained_lagrange=unconstrained_lagrange,
+            lagrange_opt_state=lagrange_opt_state)
 
 
 def get_config():
@@ -351,5 +457,8 @@ def get_config():
         'cost_dim': 1,
         'cost_hidden_dims': original['value_hidden_dims'],
         'cost_layer_norm': original['value_layer_norm'],
+        'cost_thresholds': (1.0,),
+        'lagrange_lr': 1e-4,
+        'initial_lagrange_multiplier': 1e-2,
     })
     return ml_collections.ConfigDict(original)
