@@ -163,6 +163,7 @@ class Value(nn.Module):
 
     hidden_dims: Sequence[int]
     value_dim: int = 1
+    preserve_value_dim: bool = False
     layer_norm: bool = True
     num_ensembles: int = 2
     encoder: nn.Module = None
@@ -171,7 +172,11 @@ class Value(nn.Module):
         mlp_class = MLP
         if self.num_ensembles > 1:
             mlp_class = ensemblize(mlp_class, self.num_ensembles)
-        value_net = mlp_class((*self.hidden_dims, 1), activate_final=False, layer_norm=self.layer_norm)
+        value_net = mlp_class(
+            (*self.hidden_dims, self.value_dim),
+            activate_final=False,
+            layer_norm=self.layer_norm,
+        )
 
         self.value_net = value_net
 
@@ -190,7 +195,7 @@ class Value(nn.Module):
             inputs.append(actions)
         inputs = jnp.concatenate(inputs, axis=-1)
 
-        if self.value_dim == 1:
+        if self.value_dim == 1 and not self.preserve_value_dim:
             v = self.value_net(inputs).squeeze(-1)
         else:
             v = self.value_net(inputs)
