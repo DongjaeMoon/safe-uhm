@@ -1,0 +1,31 @@
+# Safe-UHM + DSRL on togepi: Python 3.10.20, GPU 0, CUDA 12 JAX wheels.
+# Direct dependencies and important runtime pins; not a transitive freeze.
+# Keep OGBench in a separate environment (requirements-ogbench.txt).
+jax[cuda12]==0.6.2
+jaxlib==0.6.2
+flax==0.10.7
+optax==0.2.8
+distrax==0.1.5
+ml-collections==1.1.0
+numpy==2.2.6
+scipy==1.15.3
+wandb==0.28.1
+pytest==8.3.5
+
+# DSRL / simulator versions verified by CarRun train and evaluation.
+gym==0.26.2
+gymnasium==0.28.1
+safety-gymnasium==0.4.0
+bullet-safety-gym==1.4.0
+mujoco==2.3.0
+pybullet==3.2.7
+
+# Imported unconditionally by dsrl/offline_env.py but missing from its
+# install_requires. matplotlib is only needed for optional dataset plotting.
+h5py==3.16.0
+tqdm==4.67.1
+
+# Existing editable checkout; expected commit:
+# 71064f21976f59c8f7139d00f1294963a1558369
+# pip expands ${HOME}; the checkout must already exist at this revision.
+-e ${HOME}/repos/DSRL

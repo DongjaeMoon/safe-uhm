@@ -1,17 +1,5 @@
-# Safe-UHM / JAX environment (Python 3.10.20)
-jax[cuda12]==0.6.2
-jaxlib==0.6.2
-flax==0.10.7
-optax==0.2.8
-distrax==0.1.5
-ml-collections==1.1.0
-numpy==2.2.6
-scipy==1.15.3
-gymnasium==0.29.1
-h5py==3.16.0
-wandb==0.28.1
-ogbench==1.2.0
-pytest==8.3.5
-
-# Install the pinned DSRL checkout separately at commit
-# 71064f21976f59c8f7139d00f1294963a1558369.
+# DEPRECATED: compatibility alias for the DSRL environment only.
+# Use requirements-dsrl.txt directly for Safe-UHM + DSRL.
+# Use requirements-ogbench.txt in a separate env for original UHM / OGBench.
+# The former combined environment had incompatible MuJoCo requirements.
+-r requirements-dsrl.txt

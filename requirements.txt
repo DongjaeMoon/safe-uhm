@@ -1,9 +1,3 @@
-ogbench == 1.2.0
-jax[cuda12] == 0.6.2
-flax == 0.10.7
-distrax == 0.1.5
-ml_collections
-matplotlib
-moviepy
-wandb
-gymnasium == 0.29.1  # We can't use gymnasium >= 1.0.0 because it breaks d4rl.
+# Default environment: Safe-UHM + DSRL on togepi.
+# For original UHM / OGBench, use requirements-ogbench.txt in a separate env.
+-r requirements-dsrl.txt

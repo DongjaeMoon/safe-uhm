@@ -1,8 +1,10 @@
-name: safe-uhm
+# DSRL only. Keep original UHM / OGBench in a separate environment.
+# Requires the pinned editable checkout at ~/repos/DSRL (see RUNNING.md).
+name: safe-uhm-dsrl
 channels:
   - conda-forge
 dependencies:
   - python=3.10.20
   - pip
   - pip:
-      - -r requirements-repro.txt
+      - -r requirements-dsrl.txt

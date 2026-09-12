@@ -30,17 +30,28 @@ path 위에 safety cost path만 추가한다.
 
 ## Quick start
 
-현재 apeach 환경 활성화는 [`RUNNING.md`](RUNNING.md)를 먼저 따른다.
+현재 메인 서버는 `togepi`이며 Python 3.10.20의 `safe-uhm-dsrl` 환경을
+사용한다. 아래는 GPU 0에서 검증한 unit test와 CarRun smoke다.
+의존성 / import / GPU 확인은 [`RUNNING.md`](RUNNING.md)를 따른다.
 
 ```bash
+source ~/miniconda3/etc/profile.d/conda.sh
+conda activate safe-uhm-dsrl
+cd ~/safe-uhm
+export CUDA_VISIBLE_DEVICES=0
+export DSRL_DATASET_DIR="$HOME/datasets/dsrl"
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export WANDB_MODE=offline
+
 python3 -m pytest tests -q
+rm -rf /tmp/safe-uhm-smoke
 python3 benchmarks/dsrl/train.py --task OfflineCarRun-v0 --agent safe_uhm --steps 1 --hidden-dim 8 --output /tmp/safe-uhm-smoke
+test -f /tmp/safe-uhm-smoke/run.json
 python3 benchmarks/dsrl/evaluate.py --run /tmp/safe-uhm-smoke --episodes 2
-python3 benchmarks/dsrl/train.py --task OfflineCarRun-v0 --agent safe_uhm --steps 100000 --seed 0 --hidden-dim 256 --output outputs/carrun-safe-uhm-s0
 ```
 
-The 100k command is a reproduction example, not a test command. Do not run it
-during a code review.
+`/tmp/safe-uhm-smoke`는 삭제 후 다시 생성하는 임시 출력이다.
+이 smoke는 실행환경 확인용이며 연구 benchmark 결과가 아니다.
 
 ## Repository layout
 
@@ -67,5 +78,12 @@ safe-uhm/
 - Stage-Wise Sideflip 추가 학습과 dataset collection은 현재 보류 중이다.
 
 원본 대비 정확한 file-level 변경은 [`DIFF_FROM_UHM.md`](DIFF_FROM_UHM.md),
-환경 재구성은 [`requirements-repro.txt`](requirements-repro.txt)와
-[`environment.yml`](environment.yml)을 참고한다.
+DSRL 환경 명세는 [`requirements-dsrl.txt`](requirements-dsrl.txt)와
+[`environment.yml`](environment.yml)을 참고한다. 기존 `~/repos/DSRL`은
+commit `71064f21976f59c8f7139d00f1294963a1558369`의 editable install이다.
+`requirements.txt`도 DSRL을 기본으로 설치하고, `requirements-repro.txt`는
+deprecated된 DSRL compatibility alias다.
+
+Original UHM / OGBench는 [`requirements-ogbench.txt`](requirements-ogbench.txt)를
+사용하는 별도 환경으로 분리한다. MuJoCo 버전 충돌 때문에 DSRL 환경과 합치지
+않는다. OGBench 환경은 이번 togepi 복구에서 설치하거나 검증하지 않았다.
