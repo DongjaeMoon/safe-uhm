@@ -1,52 +1,29 @@
+# Safe-UHM review repository
 
-<h1 align="center">
-Offline Reinforcement Learning  <br> with Universal Horizon Models
-</h1>
+Safe-UHM extends the published reward-only Universal Horizon Model with an
+action-conditional cost model, twin cost critic, UHM-native cost target, and
+an adaptive constrained actor. This repository starts at upstream UHM commit
+`8d22b5876ebd4b554f8e30c60630b51f45559b4f`.
 
-<h3 align="center"><a href="">Paper</a> | <a href="https://rllab-snu.github.io/projects/UHM/">Project Page</a></h3>
-<div align="center">
-</div>
+Install the review environment and an editable checkout of DSRL:
 
-<p align="center">
-Official Github repository for <b>"Offline Reinforcement Learning with Universal Horizon Models"</b>.
-<br>
-ICML 2026
-<br>
-<br>
-<br>
-</p>
-
-<p align="center">
-  <img src="assets/uhm_figure.png" width="80%">
-</p>
-
-## Overview
-The Universal Horizon Model (UHM) is a general framework for future-predictive models, enabling efficient value learning in offline RL.
-
-## Installation
-Our codebase requires Python 3.9+ and is based on JAX. To install the necessary dependencies, run the following commands:
-```
-pip install -r requirements.txt
+```bash
+python -m pip install -r requirements-repro.txt
+python -m pip install -e /path/to/DSRL
 ```
 
-## Usage
-The main implementation of UHM is in agents/uhm.py, and our implementations of additional baselines (DTD($\lambda$), MBTD($\lambda$), GHM) can also be found in the same directory:
-```
-# for UHM
-python main.py --agent=agents/uhm.py --env_name=antmaze-large-navigate-singletask-task1-v0
+Run unit tests and a short benchmark smoke:
 
-# for DTD($\lambda$)
-python main.py --agent=agents/dtd.py --env_name=antmaze-large-navigate-singletask-task1-v0
-
-# for MBTD($\lambda$)
-python main.py --agent=agents/mbtd.py --env_name=antmaze-large-navigate-singletask-task1-v0
-
-# for GHM
-python main.py --agent=agents/ghm.py --env_name=antmaze-large-navigate-singletask-task1-v0
+```bash
+JAX_PLATFORMS=cpu python -m unittest discover -s tests -v
+DSRL_DATASET_DIR=/path/to/dsrl-data python -m benchmarks.dsrl.train \
+  --task OfflineCarRun-v0 --agent safe_uhm --steps 10 --hidden-dim 8 \
+  --output /tmp/safe-uhm-smoke
 ```
 
-## Reproducing the main results
-[`run.sh`](run.sh) provides the complete list of the exact command-line flags used to produce the main results in the paper.
-
-## Acknowledgments
-This codebase is implemented on the top of [Flow Q Learning](https://github.com/seohongpark/fql).
+The corresponding 100k-update development protocol uses `--steps 100000
+--hidden-dim 256`; it is documented for reproduction and is not run as part of
+review. The main review path is [original UHM](agents/uhm.py) →
+[Safe-UHM](agents/safe_uhm.py) → [equations](SAFE_UHM_MATH.md) →
+[file-level diff](DIFF_FROM_UHM.md). DSRL-specific semantics live under
+`benchmarks/dsrl/`, outside the agent.

@@ -2,6 +2,7 @@
 
 import unittest
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -89,9 +90,23 @@ class SafeUHMCostTest(unittest.TestCase):
             left = original.network.params['modules_' + name]
             right = safe.network.params['modules_' + name]
             for left_leaf, right_leaf in zip(
-                    __import__('jax').tree_util.tree_leaves(left),
-                    __import__('jax').tree_util.tree_leaves(right)):
+                    jax.tree_util.tree_leaves(left),
+                    jax.tree_util.tree_leaves(right)):
                 np.testing.assert_array_equal(left_leaf, right_leaf)
+        batch = {key: jnp.asarray(value[:4]) for key, value in data.items()}
+        original_reward_loss, _ = original.reward_loss(
+            batch, original.network.params)
+        safe_reward_loss, _ = safe.reward_loss(batch, safe.network.params)
+        np.testing.assert_array_equal(safe_reward_loss, original_reward_loss)
+
+        safe = safe.replace(
+            config=safe.config.copy({'cost_thresholds': (1e9,)}))
+        original_actor_loss, _ = original.actor_loss(
+            batch, original.network.params, jax.random.PRNGKey(1))
+        safe_actor_loss, safe_info = safe.actor_loss(
+            batch, safe.network.params, jax.random.PRNGKey(1))
+        np.testing.assert_allclose(safe_actor_loss, original_actor_loss, atol=1e-7)
+        self.assertEqual(float(safe_info['cost_constraint_term']), 0.0)
 
     def test_actor_constraint_and_dual_direction(self):
         cost_q = jnp.asarray([[20.0, 5.0]])
@@ -99,10 +114,27 @@ class SafeUHMCostTest(unittest.TestCase):
         np.testing.assert_allclose(constraint, [[1.0, 0.0]])
         parameters = jnp.zeros(2)
         self.assertTrue(np.all(np.asarray(lagrange_multipliers(parameters)) >= 0))
-        gradients = __import__('jax').grad(dual_loss)(
+        gradients = jax.grad(dual_loss)(
             parameters, jnp.asarray([1.0, -1.0]))
         self.assertLess(float(gradients[0]), 0.0)
         self.assertGreater(float(gradients[1]), 0.0)
+
+    def test_multicost_agent_shapes(self):
+        data = self.dataset(cost_dim=3)
+        config = get_config()
+        for key in ('actor_hidden_dims', 'value_hidden_dims',
+                    'reward_hidden_dims', 'cost_hidden_dims'):
+            config[key] = (8,)
+        config.encoder = None
+        config.cost_dim = 3
+        config.cost_thresholds = (1.0, 2.0, 3.0)
+        agent = SafeUHMAgent.create(
+            4, jnp.asarray(data['observations'][:1]),
+            jnp.asarray(data['actions'][:1]), config, data)
+        heads = agent.network.select('cost_critic')(
+            jnp.asarray(data['observations'][:2]),
+            jnp.asarray(data['actions'][:2]))
+        self.assertEqual(heads.shape, (2, 2, 3))
 
 
 if __name__ == '__main__':

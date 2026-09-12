@@ -254,10 +254,14 @@ class SafeUHMAgent(UHMAgent):
 
     def lagrange_update(self, batch):
         """Update lambda from signed violations while holding the critic fixed."""
+        observations = batch['observations']
+        if self.config['encoder'] is not None:
+            observations = self.network.select('critic_vf_encoder')(
+                observations)
         actions = self.network.select('actor')(
-            batch['observations']).mode()
+            observations).mode()
         cost_q = self.network.select('cost_critic')(
-            batch['observations'], actions).max(axis=0)
+            observations, actions).max(axis=0)
         thresholds = jnp.asarray(self.config['cost_thresholds'])
         signed_violation = jax.lax.stop_gradient(
             ((cost_q - thresholds) / jnp.maximum(thresholds, 1e-8))
@@ -330,6 +334,8 @@ class SafeUHMAgent(UHMAgent):
         cost_dim = int(config['cost_dim'])
         if dataset['costs'].ndim != 2 or dataset['costs'].shape[-1] != cost_dim:
             raise ValueError('costs must have shape [batch, cost_dim]')
+        if len(config['cost_thresholds']) != cost_dim:
+            raise ValueError('cost_thresholds must match cost_dim')
         rng = jax.random.PRNGKey(seed)
         rng, init_rng, _ = jax.random.split(rng, 3)
         ex_orig_observations = ex_observations
