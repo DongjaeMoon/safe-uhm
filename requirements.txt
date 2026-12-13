@@ -1,3 +1,0 @@
-# Default environment: Safe-UHM + DSRL on togepi.
-# For original UHM / OGBench, use requirements-ogbench.txt in a separate env.
--r requirements-dsrl.txt

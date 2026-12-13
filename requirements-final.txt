@@ -1,0 +1,13 @@
+# Final BCQ/BEAR cohort: Python 3.10, separate from the original JAX environment.
+# Versions are the recorded local runtime, not a claim of a fresh-install test.
+numpy==1.26.4
+torch==1.13.1
+gymnasium==0.28.1
+mujoco==2.3.0
+h5py==3.16.0
+matplotlib==3.10.9
+fast-safe-rl==0.1.0
+pyrallis==0.3.1
+wandb==0.14.2
+dsrl @ git+https://github.com/liuzuxin/DSRL.git@71064f21976f59c8f7139d00f1294963a1558369
+osrl-lib @ git+https://github.com/liuzuxin/OSRL.git@03a4586463690566ec8d7830ca4027b46d4ad02f

@@ -1,11 +1,5 @@
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.venv/
-wandb/
-exp/
-checkpoints/
 outputs/
-*.pkl
-*.npz
-*.hdf5
+wandb/
+.venv/

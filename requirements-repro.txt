@@ -1,5 +1,0 @@
-# DEPRECATED: compatibility alias for the DSRL environment only.
-# Use requirements-dsrl.txt directly for Safe-UHM + DSRL.
-# Use requirements-ogbench.txt in a separate env for original UHM / OGBench.
-# The former combined environment had incompatible MuJoCo requirements.
--r requirements-dsrl.txt

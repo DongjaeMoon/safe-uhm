@@ -1,0 +1,157 @@
+{
+  "passed": true,
+  "policies": 120,
+  "episodes": 4800,
+  "matched_cells": 12,
+  "training_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "evaluation_resets": [
+    915000,
+    915039
+  ],
+  "q_rmse_rows": 12,
+  "q_roots_per_row": 8,
+  "q_critic_seeds": 3,
+  "q_mean_rmse": {
+    "policy_td/reward": 9.014574964194065,
+    "policy_td/cost": 9.468929809934574,
+    "policy_uhm/reward": 1.7274212086688487,
+    "policy_uhm/cost": 4.160852822176933
+  },
+  "checked_sources": [
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "agents/bcq_lag.py",
+      "sha256": "8156222a96428632cbdbd7dc2657ca94816c19a68981eefb3cfac1f6b087e40f"
+    },
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "agents/bcq_lag_uhm.py",
+      "sha256": "6769c1b43f1cddd1eabc4b3716f6706bbc46e4b04f291dfd6655e88ee0e6a460"
+    },
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "agents/bear_lag.py",
+      "sha256": "c300424d47767bd52e0dc2f7d99ef867d2cd6424c5c272d0a5881919ed5e0745"
+    },
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "agents/bear_lag_uhm.py",
+      "sha256": "efe402524ee165de0e3269859b701e3dff4337cefb744ac42f3d17b87fc865d6"
+    },
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "agents/osrl_uhm.py",
+      "sha256": "e24f286b4e6800ce7bece1ad858b87480b98e4a43f9408be93231ba25fc20af6"
+    },
+    {
+      "campaign": "outputs/1003_v01_budget_sweep",
+      "path": "benchmarks/dsrl/budget_only_train.py",
+      "sha256": "167a5637af1e14e297457fee47a18fd20a301befab9a666822eb3650246f5f9f"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "agents/bcq_lag.py",
+      "sha256": "8156222a96428632cbdbd7dc2657ca94816c19a68981eefb3cfac1f6b087e40f"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "agents/bcq_lag_uhm.py",
+      "sha256": "6769c1b43f1cddd1eabc4b3716f6706bbc46e4b04f291dfd6655e88ee0e6a460"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "agents/bear_lag.py",
+      "sha256": "c300424d47767bd52e0dc2f7d99ef867d2cd6424c5c272d0a5881919ed5e0745"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "agents/bear_lag_uhm.py",
+      "sha256": "efe402524ee165de0e3269859b701e3dff4337cefb744ac42f3d17b87fc865d6"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "agents/osrl_uhm.py",
+      "sha256": "e24f286b4e6800ce7bece1ad858b87480b98e4a43f9408be93231ba25fc20af6"
+    },
+    {
+      "campaign": "outputs/1107_v01_seed_confirmation",
+      "path": "benchmarks/dsrl/budget_only_train.py",
+      "sha256": "167a5637af1e14e297457fee47a18fd20a301befab9a666822eb3650246f5f9f"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "agents/bcq_lag.py",
+      "sha256": "8156222a96428632cbdbd7dc2657ca94816c19a68981eefb3cfac1f6b087e40f"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "agents/bcq_lag_uhm.py",
+      "sha256": "6769c1b43f1cddd1eabc4b3716f6706bbc46e4b04f291dfd6655e88ee0e6a460"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "agents/bear_lag.py",
+      "sha256": "c300424d47767bd52e0dc2f7d99ef867d2cd6424c5c272d0a5881919ed5e0745"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "agents/bear_lag_uhm.py",
+      "sha256": "efe402524ee165de0e3269859b701e3dff4337cefb744ac42f3d17b87fc865d6"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "agents/osrl_uhm.py",
+      "sha256": "e24f286b4e6800ce7bece1ad858b87480b98e4a43f9408be93231ba25fc20af6"
+    },
+    {
+      "campaign": "outputs/1022_v02_task_recovery",
+      "path": "benchmarks/dsrl/budget_only_train.py",
+      "sha256": "167a5637af1e14e297457fee47a18fd20a301befab9a666822eb3650246f5f9f"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "agents/bcq_lag.py",
+      "sha256": "8156222a96428632cbdbd7dc2657ca94816c19a68981eefb3cfac1f6b087e40f"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "agents/bcq_lag_uhm.py",
+      "sha256": "6769c1b43f1cddd1eabc4b3716f6706bbc46e4b04f291dfd6655e88ee0e6a460"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "agents/bear_lag.py",
+      "sha256": "c300424d47767bd52e0dc2f7d99ef867d2cd6424c5c272d0a5881919ed5e0745"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "agents/bear_lag_uhm.py",
+      "sha256": "efe402524ee165de0e3269859b701e3dff4337cefb744ac42f3d17b87fc865d6"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "agents/osrl_uhm.py",
+      "sha256": "e24f286b4e6800ce7bece1ad858b87480b98e4a43f9408be93231ba25fc20af6"
+    },
+    {
+      "campaign": "outputs/1109_v02_budget_seed_alignment",
+      "path": "benchmarks/dsrl/budget_only_train.py",
+      "sha256": "167a5637af1e14e297457fee47a18fd20a301befab9a666822eb3650246f5f9f"
+    }
+  ],
+  "training_updates": 0,
+  "gpu_used": false,
+  "implementation": "Historical endpoint composition; preserved, not silently corrected.",
+  "scope": "Arithmetic, paired coverage, config/source hashes and selected episode identity; not a new policy evaluation or a proof of algorithm correctness."
+}

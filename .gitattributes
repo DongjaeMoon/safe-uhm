@@ -1,0 +1,2 @@
+# Keep the byte-level release checksums stable across checkouts.
+* -text
